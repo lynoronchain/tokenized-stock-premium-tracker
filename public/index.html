@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokenized Stock Premium Tracker · Solana xStocks vs the real stock price</title>
+<meta name="description" content="Live premium / discount of tokenized stocks and ETFs on Solana against the real stock price, with liquidity, trade-size and issuer-control risk. Data provided by CoinGecko.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237dd3fc'/%3E%3Cpath d='M8 20h16M8 12h16' stroke='%2306202b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 32 32" width="26" height="26"><path d="M7 11h18M7 21h18" stroke="#06202b" stroke-width="3.2" stroke-linecap="round"/><circle cx="12" cy="11" r="3.2" fill="#06202b"/><circle cx="20" cy="21" r="3.2" fill="#06202b"/></svg></div>
+    <div><div class="title">Tokenized Stock Premium Tracker</div><div class="sub">Tokenized stocks and ETFs on Solana vs the real stock price, with the risk next to every number</div></div>
+  </div>
+  <div class="tb-right">
+    <div class="mkt" id="mkt"><span class="mdot"></span><span id="mktText">Checking US market hours…</span></div>
+    <div class="status" id="status"><span class="sdot"></span><span id="statusText">Loading live data…</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="controls card">
+    <label class="ctl">Price to compare
+      <div class="seg" id="basisSeg"><button data-b="onchain" class="on">Solana DEX (per share)</button><button data-b="cg">CoinGecko aggregate</button></div>
+    </label>
+    <label class="ctl">Alert when |gap| is above
+      <select id="thr"><option value="0.25">0.25%</option><option value="0.5">0.5%</option><option value="1" selected>1%</option><option value="2">2%</option></select>
+    </label>
+    <label class="ctl chk"><input type="checkbox" id="liqOnly" checked> Only tokens with $250K+ Solana liquidity in headline</label>
+    <button class="btn sm" id="notifyBtn">Enable browser alerts</button>
+    <div class="refresh" id="refresh"></div>
+  </section>
+
+  <section class="cards" id="cards"></section>
+
+  <section class="card panel">
+    <div class="ph"><h2>Premium / discount vs the reference price</h2><span class="hint" id="tableHint"></span></div>
+    <div class="tablewrap"><table id="tbl"><thead><tr>
+      <th>Token</th><th class="r">Reference</th><th class="r">CoinGecko price</th><th class="r">Gap</th><th class="r">Solana DEX / share</th><th class="r">Gap</th><th class="r">Solana liquidity</th><th class="r">24h volume</th><th class="r">Trades 1h</th><th>Risk</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="foot">Gap = token price ÷ reference price − 1. Positive = token trades above the stock, negative = below. Solana DEX price is the onchain token price converted to <b>per share</b> with the token's Scaled UI multiplier read from Solana. Click a row for history, trade size and issuer controls.</div>
+  </section>
+
+  <section class="detail card" id="detail" hidden>
+    <div class="ph"><h2 id="dTitle"></h2><span class="hint" id="dHint"></span></div>
+    <div class="dgrid">
+      <div class="dleft">
+        <div class="subh">Premium history, last 7 days (hourly)</div>
+        <div id="chart" class="chart"></div>
+        <div class="legend"><span><i class="lg tok"></i>Token per share (Solana pool)</span><span><i class="lg ref"></i>Reference (market hours)</span><span><i class="lg gap"></i>Gap vs live price</span><span><i class="lg gapc"></i>Gap vs last close (market closed)</span></div>
+        <div class="foot" id="chartFoot"></div>
+      </div>
+      <div class="dright">
+        <div class="subh">How big can you trade? (Jupiter quotes on Solana)</div>
+        <table class="qt" id="quotes"><thead><tr><th>Size</th><th class="r">Buy / share</th><th class="r">Impact</th><th class="r">Sell / share</th><th class="r">Impact</th><th class="r">Buy gap vs ref</th></tr></thead><tbody></tbody></table>
+        <div class="foot" id="quoteFoot"></div>
+        <div class="subh" style="margin-top:16px">Issuer controls on the Solana mint</div>
+        <div id="issuer" class="issuer"></div>
+        <div class="foot" id="issuerFoot"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card panel">
+      <div class="ph"><h2>Alert log</h2><span class="hint" id="alertHint"></span></div>
+      <div id="alerts" class="alerts"></div>
+    </div>
+    <div class="card panel method">
+      <div class="ph"><h2>Method and sources</h2><span class="hint" id="fetchInfo"></span></div>
+      <p><b>Reference price.</b> Regular-session US price from Yahoo Finance (Nasdaq as fallback), with its timestamp. When the US market is closed, tokens keep trading 24/7, so the gap is measured against the <b>last close</b> and marked as such. Gaps outside market hours are expected.</p>
+      <p><b>Token prices.</b> CoinGecko aggregate price, and the Solana onchain price from CoinGecko's onchain data, divided by the Scaled UI multiplier on the mint (corporate actions such as dividends and splits) so it is per share.</p>
+      <p><b>Risk.</b> Solana liquidity and trade counts from the top pools, trade-size quotes from Jupiter, and issuer controls (mint, freeze, permanent delegate, pause) from Solana RPC.</p>
+      <div class="calls" id="calls"></div>
+      <div class="attr">Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> · Reference prices: <a href="https://finance.yahoo.com" target="_blank" rel="noopener">Yahoo Finance</a> / Nasdaq · Quotes: Jupiter · Solana mainnet RPC</div>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div>Tokenized Stock Premium Tracker · data only, not financial advice. A gap is a measurement, not a recommendation. No trading happens on this page.</div>
+  <div>Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
